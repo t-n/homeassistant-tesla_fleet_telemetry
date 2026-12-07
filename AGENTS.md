@@ -144,7 +144,7 @@ Before adding a name to `config.yaml` / `tesla_oauth.py`:
 1. Confirm the exact PascalCase spelling in Tesla’s [`vehicle_data.proto` `Field` enum](https://github.com/teslamotors/fleet-telemetry/blob/main/protos/vehicle_data.proto).
 2. Check the value type (scalar, bool, location, doors, tire location, …). Composite types need fan-out parsers — do **not** invent per-corner names Tesla does not publish (e.g. use `TpmsSoftWarnings` / `TpmsHardWarnings`, not `TpmsSoftWarningFl`).
 3. After deploy: expect either a single apply success line or an immediate `Unknown field …` (no five-attempt retry). Confirm MQTT `<topic_base>/<VIN>/v/<FieldName>` before expecting HA entities.
-4. **Alerts** (separate from `fields`): configure `alert_types` audiences (`customer` / `service` / `service-fix`). Live alert state comes from `<topic_base>/<VIN>/alerts/<alert_name>/current` only — `/history` is not live state.
+4. **Alerts** (separate from `fields`): free-form firmware alert names (not a Field enum). Add-on currently hard-codes `alert_types: ["customer"]`. Live alert state comes from `<topic_base>/<VIN>/alerts/<alert_name>/current` only — `/history` is not live state. Cabin binaries (e.g. washer) match curated trailing `_` tokens, not substrings.
 
 ### Files to touch for a new field / entity
 

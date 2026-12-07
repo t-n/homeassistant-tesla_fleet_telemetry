@@ -69,7 +69,7 @@ DEFAULT_TELEMETRY_FIELDS = {
     "TpmsSoftWarnings": {"interval_seconds": 10, "resend_interval_seconds": 300},
     "TpmsHardWarnings": {"interval_seconds": 10, "resend_interval_seconds": 300},
 }
-DEFAULT_TELEMETRY_ALERT_TYPES = ["service", "customer", "service-fix"]
+DEFAULT_TELEMETRY_ALERT_TYPES = ["customer"]
 
 
 class OAuthError(RuntimeError):

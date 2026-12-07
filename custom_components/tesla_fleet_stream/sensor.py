@@ -82,10 +82,11 @@ class TeslaFleetStreamSensor(RestoreSensor, TeslaFleetStreamEntity):
             self._runtime.restore_entity_timestamps(
                 self._vin, self._key, last_state.attributes
             )
-            if self._key == ACTIVE_ALERTS_KEY:
-                self._runtime.restore_alert_attributes(
-                    self._vin, last_state.attributes
-                )
+
+        # Do not restore live alert count/names — MQTT retain is off by default,
+        # so HA history can be stale after a clear while Core was down.
+        if self._key == ACTIVE_ALERTS_KEY:
+            return
 
         if (last_sensor_data := await self.async_get_last_sensor_data()) is not None:
             if self._restore_from_sensor_data(last_sensor_data.native_value):
@@ -117,11 +118,6 @@ class TeslaFleetStreamSensor(RestoreSensor, TeslaFleetStreamEntity):
             return False
 
         if isinstance(native_value, (int, float)):
-            if self._key == ACTIVE_ALERTS_KEY:
-                self._runtime.restore_sensor_value(
-                    self._vin, self._key, int(native_value)
-                )
-                return True
             self._restore_measurement_value(float(native_value))
             return True
         return False
@@ -144,10 +140,6 @@ class TeslaFleetStreamSensor(RestoreSensor, TeslaFleetStreamEntity):
         try:
             value = float(state.state)
         except ValueError:
-            return
-
-        if self._key == ACTIVE_ALERTS_KEY:
-            self._runtime.restore_sensor_value(self._vin, self._key, int(value))
             return
 
         display_unit = state.attributes.get("unit_of_measurement")

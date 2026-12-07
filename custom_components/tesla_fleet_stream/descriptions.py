@@ -230,7 +230,7 @@ SENSOR_DESCRIPTIONS: dict[str, TeslaFleetStreamSensorDescription] = {
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     "TpmsPressureFl": TeslaFleetStreamSensorDescription(
-        key="tpms_pressure_fl",
+        key="vehicle_state_tpms_pressure_fl",
         raw_field="TpmsPressureFl",
         translation_key="vehicle_state_tpms_pressure_fl",
         icon="mdi:car-tire-alert",
@@ -241,7 +241,7 @@ SENSOR_DESCRIPTIONS: dict[str, TeslaFleetStreamSensorDescription] = {
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     "TpmsPressureFr": TeslaFleetStreamSensorDescription(
-        key="tpms_pressure_fr",
+        key="vehicle_state_tpms_pressure_fr",
         raw_field="TpmsPressureFr",
         translation_key="vehicle_state_tpms_pressure_fr",
         icon="mdi:car-tire-alert",
@@ -252,7 +252,7 @@ SENSOR_DESCRIPTIONS: dict[str, TeslaFleetStreamSensorDescription] = {
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     "TpmsPressureRl": TeslaFleetStreamSensorDescription(
-        key="tpms_pressure_rl",
+        key="vehicle_state_tpms_pressure_rl",
         raw_field="TpmsPressureRl",
         translation_key="vehicle_state_tpms_pressure_rl",
         icon="mdi:car-tire-alert",
@@ -263,7 +263,7 @@ SENSOR_DESCRIPTIONS: dict[str, TeslaFleetStreamSensorDescription] = {
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     "TpmsPressureRr": TeslaFleetStreamSensorDescription(
-        key="tpms_pressure_rr",
+        key="vehicle_state_tpms_pressure_rr",
         raw_field="TpmsPressureRr",
         translation_key="vehicle_state_tpms_pressure_rr",
         icon="mdi:car-tire-alert",
@@ -384,7 +384,7 @@ TPMS_BINARY_SENSOR_DESCRIPTIONS: dict[str, TeslaFleetStreamBinarySensorDescripti
         key: TeslaFleetStreamBinarySensorDescription(
             key=key,
             raw_field=TPMS_SOFT_WARNINGS_FIELD,
-            translation_key=f"vehicle_state_{key}",
+            translation_key=key,
             device_class=BinarySensorDeviceClass.PROBLEM,
             entity_category=EntityCategory.DIAGNOSTIC,
         )
@@ -394,7 +394,7 @@ TPMS_BINARY_SENSOR_DESCRIPTIONS: dict[str, TeslaFleetStreamBinarySensorDescripti
         key: TeslaFleetStreamBinarySensorDescription(
             key=key,
             raw_field=TPMS_HARD_WARNINGS_FIELD,
-            translation_key=f"vehicle_state_{key}",
+            translation_key=key,
             device_class=BinarySensorDeviceClass.PROBLEM,
             entity_category=EntityCategory.DIAGNOSTIC,
         )

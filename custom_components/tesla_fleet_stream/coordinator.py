@@ -92,7 +92,6 @@ from .parsers import (
     is_washer_fluid_alert,
     normalize_charge_state,
     normalize_gear,
-    tpms_alert_sensor_key,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -151,7 +150,8 @@ class TeslaFleetStreamRuntime:
                 "qos": 1,
             },
             "alerts": {
-                "topic": f"{self.topic_base}/+/alerts/#",
+                # Live state only — /history is a batch dump, not current state.
+                "topic": f"{self.topic_base}/+/alerts/+/current",
                 "msg_callback": self._handle_alert_message,
                 "qos": 1,
             },
@@ -163,7 +163,7 @@ class TeslaFleetStreamRuntime:
         )
         await async_subscribe_topics(self.hass, self._sub_state)
         _LOGGER.info(
-            "Subscribed to MQTT telemetry on %s/+/v/+, %s/+/connectivity, and %s/+/alerts/#",
+            "Subscribed to MQTT telemetry on %s/+/v/+, %s/+/connectivity, and %s/+/alerts/+/current",
             self.topic_base,
             self.topic_base,
             self.topic_base,
@@ -575,9 +575,10 @@ class TeslaFleetStreamRuntime:
 
     @callback
     def _handle_alert_message(self, msg: ReceiveMessage) -> None:
-        """Handle a vehicle alert MQTT message."""
+        """Handle a vehicle alert MQTT current-state message."""
         tail = self._topic_tail(msg.topic)
-        if len(tail) < 2 or tail[1] != "alerts":
+        # Expect <VIN>/alerts/<alert_name>/current
+        if len(tail) < 4 or tail[1] != "alerts" or tail[3] != "current":
             return
 
         vin = tail[0].upper()
@@ -587,15 +588,12 @@ class TeslaFleetStreamRuntime:
             )
             return
 
-        topic_alert_name = tail[2] if len(tail) >= 3 else None
-        subtopic = tail[3] if len(tail) >= 4 else None
-        if subtopic == "history":
-            return
+        topic_alert_name = tail[2]
         payload = decode_payload(msg.payload)
         events = extract_alerts(
             payload,
             topic_alert_name=topic_alert_name,
-            subtopic=subtopic,
+            subtopic="current",
         )
         if not events:
             return
@@ -611,23 +609,6 @@ class TeslaFleetStreamRuntime:
             vehicle.last_alert = event
             if sample_time is None and isinstance(event.get("started_at"), str):
                 sample_time = parse_datetime(event["started_at"])
-            tpms_sensor_key = tpms_alert_sensor_key(name)
-            if tpms_sensor_key is not None:
-                is_active = bool(event.get("active"))
-                previous_tpms = vehicle.binary_sensors.get(tpms_sensor_key)
-                vehicle.binary_sensors[tpms_sensor_key] = is_active
-                self._record_entity_update(
-                    vehicle,
-                    tpms_sensor_key,
-                    is_active,
-                    previous_tpms,
-                    sample_time,
-                )
-                self._ensure_entity("binary_sensor", vin, tpms_sensor_key)
-                async_dispatcher_send(
-                    self.hass,
-                    update_signal("binary_sensor", vin, tpms_sensor_key),
-                )
 
         active_count = len(vehicle.active_alerts)
         previous_count = vehicle.sensors.get(ACTIVE_ALERTS_KEY)
@@ -668,11 +649,14 @@ class TeslaFleetStreamRuntime:
     def _ensure_default_alert_states(
         self, vin: str, sample_time: datetime | None
     ) -> None:
-        """Seed baseline alert states when a vehicle connects or streams metrics.
+        """Seed baseline alert/TPMS warning states when a vehicle connects or streams.
 
-        Vehicles with no active alerts do not publish on /alerts/# until a fault
-        occurs, so initializing to 0 / Clear prevents healthy vehicles from
-        showing unavailable indefinitely.
+        Vehicles with no active alerts do not publish on /alerts/+/current until
+        a fault occurs, so initializing to 0 / Clear prevents healthy vehicles
+        from showing unavailable indefinitely. Soft/hard TPMS warning binaries
+        likewise default to OK: Fleet often only sends ``<invalid>`` TireLocation
+        when no corner warning is active. Live alert/TPMS truth is not restored
+        from HA history (MQTT retain is off by default).
         """
         vehicle = self._vehicles.setdefault(vin, VehicleTelemetryState())
         if vehicle.sensors.get(ACTIVE_ALERTS_KEY) is None:
@@ -708,6 +692,23 @@ class TeslaFleetStreamRuntime:
                 self.hass,
                 update_signal("binary_sensor", vin, WASHER_FLUID_LOW_KEY),
             )
+
+        for sensor_map in TPMS_WARNING_FIELDS.values():
+            for sensor_key in sensor_map.values():
+                if sensor_key in vehicle.binary_sensors:
+                    continue
+                vehicle.binary_sensors[sensor_key] = False
+                self._record_entity_update(
+                    vehicle,
+                    sensor_key,
+                    False,
+                    None,
+                    sample_time,
+                )
+                self._ensure_entity("binary_sensor", vin, sensor_key)
+                async_dispatcher_send(
+                    self.hass, update_signal("binary_sensor", vin, sensor_key)
+                )
 
     @callback
     def _handle_connectivity_message(self, msg: ReceiveMessage) -> None:

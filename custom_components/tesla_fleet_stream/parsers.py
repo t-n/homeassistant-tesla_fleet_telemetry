@@ -14,6 +14,7 @@ from .const import (
     CHARGE_STATE_ENUM_OPTIONS,
     GEAR_ENUM_OPTIONS,
     GEAR_STATES,
+    WASHER_FLUID_ALERT_TOKENS,
 )
 
 INVALID_SENTINEL_KEYS = ("invalid", "Invalid")
@@ -493,21 +494,44 @@ def _match_tire_location_name(raw: str) -> str | None:
     return None
 
 
+def _tpms_all_clear() -> dict[str, bool]:
+    """Return all-corner False (no soft/hard TPMS warning)."""
+    return {field: False for field in TIRE_LOCATION_FIELDS}
+
+
+# Fleet often publishes these when TireLocation is unset; treat as OK (not unavailable).
+_TPMS_INVALID_STRINGS = frozenset(
+    {
+        "<invalid>",
+        "invalid",
+        "null",
+        "none",
+        "nil",
+        "n/a",
+        "na",
+        "unknown",
+    }
+)
+
+
 def extract_tpms_warnings(payload: Any) -> dict[str, bool] | None:
     """Extract per-tire warning booleans from a TireLocation payload.
 
     In vehicle_data.proto, TpmsSoftWarnings and TpmsHardWarnings carry a
     composite TireLocation message (front_left, front_right, rear_left,
-    rear_right). Because proto3 JSON serialization omits false booleans, any
-    standard corner absent from a valid TireLocation mapping defaults to False.
+    rear_right). Proto3 JSON omits false booleans, so a recognized
+    TireLocation mapping (including ``{}``) defaults missing corners to False.
+    Fleet ``<invalid>`` / invalid-sentinel payloads default to all-clear (OK)
+    because the car commonly sends those when no tire warning is active.
+    Truly unrecognized shapes still return None so we do not overwrite a
+    previous good sample with garbage.
     """
     if isinstance(payload, str):
         stripped = payload.strip()
         if not stripped:
-            return None
-        lowered = stripped.lower()
-        if lowered in {"false", "clear", "cleared", "none", "0", "off", "null"}:
-            return {field: False for field in TIRE_LOCATION_FIELDS}
+            return _tpms_all_clear()
+        if stripped.lower() in _TPMS_INVALID_STRINGS:
+            return _tpms_all_clear()
         matched = _match_tire_location_name(stripped)
         if matched is not None:
             return {field: (field == matched) for field in TIRE_LOCATION_FIELDS}
@@ -516,35 +540,41 @@ def extract_tpms_warnings(payload: Any) -> dict[str, bool] | None:
         except json.JSONDecodeError:
             return None
 
-    if payload is False:
-        return {field: False for field in TIRE_LOCATION_FIELDS}
+    if payload is None:
+        return _tpms_all_clear()
 
     if isinstance(payload, list):
         active: set[str] = set()
+        matched_any = False
         for item in payload:
             if isinstance(item, str):
                 matched = _match_tire_location_name(item)
                 if matched is not None:
+                    matched_any = True
                     active.add(matched)
+        if not matched_any and payload:
+            return None
         return {field: (field in active) for field in TIRE_LOCATION_FIELDS}
 
     if not isinstance(payload, dict):
         return None
 
     if any(payload.get(key) is True for key in INVALID_SENTINEL_KEYS):
-        return None
-
+        return _tpms_all_clear()
     for key in _TIRE_LOCATION_CONTAINER_KEYS:
         if key not in payload:
             continue
         nested = payload[key]
-        if nested is None or nested is False or nested == {} or nested == []:
-            return {field: False for field in TIRE_LOCATION_FIELDS}
+        if nested is None:
+            return _tpms_all_clear()
+        if nested == {} or nested == []:
+            return _tpms_all_clear()
         if isinstance(nested, (str, list, dict)):
             return extract_tpms_warnings(nested)
 
+    # Empty TireLocation object is proto3 all-false (all clear).
     if not payload:
-        return {field: False for field in TIRE_LOCATION_FIELDS}
+        return _tpms_all_clear()
 
     lookup = {str(key).lower().replace("_", ""): value for key, value in payload.items()}
     meta_keys = {k.lower().replace("_", "") for k in TIMESTAMP_PAYLOAD_KEYS} | {
@@ -552,7 +582,9 @@ def extract_tpms_warnings(payload: Any) -> dict[str, bool] | None:
         "field",
         "vin",
     }
-    if not (set(lookup) & _ALL_TIRE_ALIASES) and not (set(lookup) <= meta_keys):
+    tire_keys = set(lookup) & _ALL_TIRE_ALIASES
+    if not tire_keys:
+        # Timestamp-only / unrelated objects are not a TireLocation all-clear.
         return None
 
     result: dict[str, bool] = {}
@@ -672,9 +704,12 @@ def _normalize_alert_timestamp(value: Any) -> str | None:
 def _parse_single_alert(
     item: dict[str, Any],
     fallback_name: str | None = None,
-    subtopic: str | None = None,
 ) -> dict[str, Any] | None:
-    """Normalize a single Fleet Telemetry alert object."""
+    """Normalize a single Fleet Telemetry /current alert object.
+
+    Active when EndedAt is absent (Tesla proto: alert is active if ended_at is
+    nil). Name often comes only from the MQTT topic (payload omits Name).
+    """
     raw_name = _first_present(item, ("Name", "name", "alert_name", "AlertName"))
     name = (
         raw_name.strip()
@@ -701,14 +736,9 @@ def _parse_single_alert(
             if isinstance(aud, (str, int)) and str(aud).strip()
         ]
 
-    if subtopic == "history" or ended_at is not None:
-        active = False
-    else:
-        active = True
-
     return {
         "name": name,
-        "active": active,
+        "active": ended_at is None,
         "started_at": started_at,
         "ended_at": ended_at,
         "audiences": audiences,
@@ -720,22 +750,17 @@ def extract_alerts(
     topic_alert_name: str | None = None,
     subtopic: str | None = None,
 ) -> list[dict[str, Any]] | None:
-    """Extract normalized alert events from a Fleet Telemetry MQTT payload."""
-    if subtopic == "history":
+    """Extract normalized alert events from a Fleet Telemetry MQTT payload.
+
+    Live state is ``…/alerts/<name>/current`` only. Clears arrive as JSON with
+    ``EndedAt`` set — not as null/empty tombstones.
+    """
+    if subtopic is not None and subtopic != "current":
         return None
+
     if isinstance(payload, str):
         stripped = payload.strip()
-        if not stripped or stripped.lower() in {"null", "none", "clear", "cleared"}:
-            if topic_alert_name and subtopic == "current":
-                return [
-                    {
-                        "name": topic_alert_name,
-                        "active": False,
-                        "started_at": None,
-                        "ended_at": None,
-                        "audiences": [],
-                    }
-                ]
+        if not stripped:
             return None
         try:
             payload = json.loads(stripped)
@@ -743,16 +768,6 @@ def extract_alerts(
             return None
 
     if payload is None:
-        if topic_alert_name and subtopic == "current":
-            return [
-                {
-                    "name": topic_alert_name,
-                    "active": False,
-                    "started_at": None,
-                    "ended_at": None,
-                    "audiences": [],
-                }
-            ]
         return None
 
     if isinstance(payload, list):
@@ -760,71 +775,39 @@ def extract_alerts(
             parsed
             for item in payload
             if isinstance(item, dict)
-            and (parsed := _parse_single_alert(item, topic_alert_name, subtopic))
-            is not None
+            and (parsed := _parse_single_alert(item, topic_alert_name)) is not None
         ]
         return events or None
 
     if isinstance(payload, dict):
-        if not payload and topic_alert_name and subtopic == "current":
-            return [
-                {
-                    "name": topic_alert_name,
-                    "active": False,
-                    "started_at": None,
-                    "ended_at": None,
-                    "audiences": [],
-                }
-            ]
-
-        nested_list = _first_present(payload, ("alerts", "Alerts", "value", "Value"))
+        nested_list = _first_present(payload, ("alerts", "Alerts"))
         if isinstance(nested_list, list):
             events = [
                 parsed
                 for item in nested_list
                 if isinstance(item, dict)
-                and (parsed := _parse_single_alert(item, topic_alert_name, subtopic))
-                is not None
+                and (parsed := _parse_single_alert(item, topic_alert_name)) is not None
             ]
             return events or None
 
-        single = _parse_single_alert(payload, topic_alert_name, subtopic)
+        single = _parse_single_alert(payload, topic_alert_name)
         if single is not None:
             return [single]
 
     return None
 
 
-_TPMS_ALERT_SUFFIX_TO_KEY = {
-    "tpmssoftwarningfrontleft": "tpms_soft_warning_fl",
-    "tpmssoftwarningfrontright": "tpms_soft_warning_fr",
-    "tpmssoftwarningrearleft": "tpms_soft_warning_rl",
-    "tpmssoftwarningrearright": "tpms_soft_warning_rr",
-    "tpmshardwarningfrontleft": "tpms_hard_warning_fl",
-    "tpmshardwarningfrontright": "tpms_hard_warning_fr",
-    "tpmshardwarningrearleft": "tpms_hard_warning_rl",
-    "tpmshardwarningrearright": "tpms_hard_warning_rr",
-}
-
-
-def tpms_alert_sensor_key(alert_name: str) -> str | None:
-    """Return the TPMS warning binary_sensor key for a per-wheel TPMS alert."""
-    normalized = alert_name.strip().lower().replace("_", "")
-    for suffix, sensor_key in _TPMS_ALERT_SUFFIX_TO_KEY.items():
-        if normalized.endswith(suffix):
-            return sensor_key
-    return None
+def alert_name_token(alert_name: str) -> str:
+    """Return the trailing firmware token after the last underscore."""
+    return alert_name.strip().rsplit("_", 1)[-1]
 
 
 def is_washer_fluid_alert(alert_name: str) -> bool:
-    """Return True when alert_name indicates low windshield washer fluid.
+    """Return True when the alert's trailing token is a curated washer code.
 
-    Matches modern *_a185_washerFluidLow alerts as well as legacy Model S/X
-    BCFRONT_w043_WndshldWashFluidLow, while ignoring Semi momentary alerts.
+    Exact token match so ``washerFluidLowMomentary`` does not match
+    ``washerFluidLow``.
     """
-    normalized = alert_name.strip().lower().replace("_", "")
-    if "momentary" in normalized:
-        return False
-    return "washerfluidlow" in normalized or "washfluidlow" in normalized
+    return alert_name_token(alert_name) in WASHER_FLUID_ALERT_TOKENS
 
 
