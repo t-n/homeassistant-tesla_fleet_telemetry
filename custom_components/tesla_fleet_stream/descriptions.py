@@ -19,16 +19,23 @@ from homeassistant.const import (
     UnitOfEnergyDistance,
     UnitOfLength,
     UnitOfPower,
+    UnitOfPressure,
     UnitOfSpeed,
     UnitOfTemperature,
 )
 from homeassistant.helpers.entity import EntityCategory
 
 from .const import (
+    ACTIVE_ALERTS_KEY,
     CHARGE_STATE_ENUM_OPTIONS,
     DOOR_FIELD,
     DOOR_SENSORS,
     GEAR_ENUM_OPTIONS,
+    TPMS_HARD_WARNINGS_FIELD,
+    TPMS_HARD_WARNING_SENSORS,
+    TPMS_SOFT_WARNINGS_FIELD,
+    TPMS_SOFT_WARNING_SENSORS,
+    WASHER_FLUID_LOW_KEY,
 )
 
 
@@ -222,6 +229,50 @@ SENSOR_DESCRIPTIONS: dict[str, TeslaFleetStreamSensorDescription] = {
         # Lifetime accumulator — same section as official odometer.
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
+    "TpmsPressureFl": TeslaFleetStreamSensorDescription(
+        key="vehicle_state_tpms_pressure_fl",
+        raw_field="TpmsPressureFl",
+        translation_key="vehicle_state_tpms_pressure_fl",
+        icon="mdi:car-tire-alert",
+        native_unit_of_measurement=UnitOfPressure.BAR,
+        device_class=SensorDeviceClass.PRESSURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    "TpmsPressureFr": TeslaFleetStreamSensorDescription(
+        key="vehicle_state_tpms_pressure_fr",
+        raw_field="TpmsPressureFr",
+        translation_key="vehicle_state_tpms_pressure_fr",
+        icon="mdi:car-tire-alert",
+        native_unit_of_measurement=UnitOfPressure.BAR,
+        device_class=SensorDeviceClass.PRESSURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    "TpmsPressureRl": TeslaFleetStreamSensorDescription(
+        key="vehicle_state_tpms_pressure_rl",
+        raw_field="TpmsPressureRl",
+        translation_key="vehicle_state_tpms_pressure_rl",
+        icon="mdi:car-tire-alert",
+        native_unit_of_measurement=UnitOfPressure.BAR,
+        device_class=SensorDeviceClass.PRESSURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    "TpmsPressureRr": TeslaFleetStreamSensorDescription(
+        key="vehicle_state_tpms_pressure_rr",
+        raw_field="TpmsPressureRr",
+        translation_key="vehicle_state_tpms_pressure_rr",
+        icon="mdi:car-tire-alert",
+        native_unit_of_measurement=UnitOfPressure.BAR,
+        device_class=SensorDeviceClass.PRESSURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
 }
 
 COMBINED_CHARGER_POWER_DESCRIPTION = TeslaFleetStreamSensorDescription(
@@ -273,6 +324,16 @@ DERIVED_CONSUMPTION_AVERAGE_DESCRIPTION = TeslaFleetStreamSensorDescription(
     entity_category=EntityCategory.DIAGNOSTIC,
 )
 
+ACTIVE_ALERTS_DESCRIPTION = TeslaFleetStreamSensorDescription(
+    key=ACTIVE_ALERTS_KEY,
+    raw_field="alerts",
+    translation_key="active_alerts",
+    icon="mdi:alert-outline",
+    state_class=SensorStateClass.MEASUREMENT,
+    suggested_display_precision=0,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+
 SENSOR_DESCRIPTIONS_BY_KEY: dict[str, TeslaFleetStreamSensorDescription] = {
     description.key: description for description in SENSOR_DESCRIPTIONS.values()
 }
@@ -287,6 +348,9 @@ SENSOR_DESCRIPTIONS_BY_KEY[DERIVED_CONSUMPTION_DESCRIPTION.key] = (
 )
 SENSOR_DESCRIPTIONS_BY_KEY[DERIVED_CONSUMPTION_AVERAGE_DESCRIPTION.key] = (
     DERIVED_CONSUMPTION_AVERAGE_DESCRIPTION
+)
+SENSOR_DESCRIPTIONS_BY_KEY[ACTIVE_ALERTS_DESCRIPTION.key] = (
+    ACTIVE_ALERTS_DESCRIPTION
 )
 
 
@@ -309,6 +373,43 @@ BINARY_SENSOR_DESCRIPTIONS: dict[str, TeslaFleetStreamBinarySensorDescription] =
         raw_field="connectivity",
         translation_key="state",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
+    ),
+}
+
+# TpmsSoftWarnings and TpmsHardWarnings arrive as composite TireLocation
+# messages (front_left, front_right, rear_left, rear_right) and fan out into
+# four binary sensors each. Keyed by entity key (not raw_field).
+TPMS_BINARY_SENSOR_DESCRIPTIONS: dict[str, TeslaFleetStreamBinarySensorDescription] = {
+    **{
+        key: TeslaFleetStreamBinarySensorDescription(
+            key=key,
+            raw_field=TPMS_SOFT_WARNINGS_FIELD,
+            translation_key=key,
+            device_class=BinarySensorDeviceClass.PROBLEM,
+            entity_category=EntityCategory.DIAGNOSTIC,
+        )
+        for key in TPMS_SOFT_WARNING_SENSORS.values()
+    },
+    **{
+        key: TeslaFleetStreamBinarySensorDescription(
+            key=key,
+            raw_field=TPMS_HARD_WARNINGS_FIELD,
+            translation_key=key,
+            device_class=BinarySensorDeviceClass.PROBLEM,
+            entity_category=EntityCategory.DIAGNOSTIC,
+        )
+        for key in TPMS_HARD_WARNING_SENSORS.values()
+    },
+}
+
+ALERT_BINARY_SENSOR_DESCRIPTIONS: dict[str, TeslaFleetStreamBinarySensorDescription] = {
+    WASHER_FLUID_LOW_KEY: TeslaFleetStreamBinarySensorDescription(
+        key=WASHER_FLUID_LOW_KEY,
+        raw_field="alerts",
+        translation_key="vehicle_state_washer_fluid_low",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:wiper-wash-alert",
     ),
 }
 

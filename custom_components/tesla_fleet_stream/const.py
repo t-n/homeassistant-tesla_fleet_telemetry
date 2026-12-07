@@ -118,6 +118,42 @@ DOOR_SENSORS = {
     "TrunkRear": "vehicle_state_rt",
 }
 
+# TpmsSoftWarnings and TpmsHardWarnings are composite TireLocation messages in
+# vehicle_data.proto (front_left, front_right, rear_left, rear_right) that fan
+# out into four per-wheel binary sensors matching official tesla_fleet keys.
+TPMS_SOFT_WARNINGS_FIELD = "TpmsSoftWarnings"
+TPMS_SOFT_WARNING_SENSORS = {
+    "front_left": "vehicle_state_tpms_soft_warning_fl",
+    "front_right": "vehicle_state_tpms_soft_warning_fr",
+    "rear_left": "vehicle_state_tpms_soft_warning_rl",
+    "rear_right": "vehicle_state_tpms_soft_warning_rr",
+}
+
+TPMS_HARD_WARNINGS_FIELD = "TpmsHardWarnings"
+TPMS_HARD_WARNING_SENSORS = {
+    "front_left": "vehicle_state_tpms_hard_warning_fl",
+    "front_right": "vehicle_state_tpms_hard_warning_fr",
+    "rear_left": "vehicle_state_tpms_hard_warning_rl",
+    "rear_right": "vehicle_state_tpms_hard_warning_rr",
+}
+
+TPMS_WARNING_FIELDS = {
+    TPMS_SOFT_WARNINGS_FIELD: TPMS_SOFT_WARNING_SENSORS,
+    TPMS_HARD_WARNINGS_FIELD: TPMS_HARD_WARNING_SENSORS,
+}
+
+ACTIVE_ALERTS_KEY = "active_alerts"
+WASHER_FLUID_LOW_KEY = "washer_fluid_low"
+
+# Exact last-_ token allowlist for cabin alert → washer binary. Does not match
+# washerFluidLowMomentary (different trailing token).
+WASHER_FLUID_ALERT_TOKENS = frozenset(
+    {
+        "washerFluidLow",
+        "WndshldWashFluidLow",
+    }
+)
+
 AUTHORIZE_URL = "https://auth.tesla.com/oauth2/v3/authorize"
 TOKEN_URL = "https://auth.tesla.com/oauth2/v3/token"
 SCOPES = [

@@ -59,3 +59,10 @@ is quiet (e.g. parked). On older firmware, `include_fields` is ignored — keep 
 Defaults use **10 s** for those parents. For higher-resolution live Wh/km, lower the
 parent interval (and keep companions via `include_fields` or the same interval).
 Do not lower only the pack fields on older firmware.
+
+## TPMS and vehicle alerts
+
+- **TPMS (`V` stream):** `TpmsPressureFl/Fr/Rl/Rr` (bar) and `TpmsSoftWarnings` / `TpmsHardWarnings` (`TireLocation` composites fanned out into 8 per-wheel problem binary sensors) are enabled in the add-on defaults. Warning binaries use TireLocation metrics only (not the alerts stream). Fleet often publishes `<invalid>` when no corner warning is active; those (and the typed invalid sentinel) default to OK (`off`). Truly unrecognized shapes leave the previous sample alone. Wheel TPMS sensors typically broadcast while driving or shortly after motion.
+- **Vehicle alerts (`alerts` stream):** Alert names are free-form firmware codes (not a Tesla Field enum). The add-on currently hard-codes `"alert_types": ["customer"]` in the telemetry request. Fleet-telemetry publishes `<topic_base>/<VIN>/alerts/<alert_name>/current` and `/history`; the integration subscribes to `…/alerts/+/current` only. Clear = `/current` payload with `EndedAt` set. Exposes:
+  - **Low washer fluid (live)** (`binary_sensor`, problem) — `on` when an active alert’s trailing `_` token is in a curated allowlist (`washerFluidLow`, legacy `WndshldWashFluidLow`); `washerFluidLowMomentary` does not match.
+  - **Active alerts (live)** (`sensor`, diagnostic) — count of currently active customer alerts, with `active_alerts` / `last_alert*` attributes. Live alert state is not restored from HA history (MQTT retain defaults off).

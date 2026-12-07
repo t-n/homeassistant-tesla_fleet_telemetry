@@ -31,6 +31,33 @@
       },
       "vehicle_state_rt": {
         "name": "Bagage (live)"
+      },
+      "vehicle_state_tpms_soft_warning_fl": {
+        "name": "Däcktrycksvarning vänster fram (live)"
+      },
+      "vehicle_state_tpms_soft_warning_fr": {
+        "name": "Däcktrycksvarning höger fram (live)"
+      },
+      "vehicle_state_tpms_soft_warning_rl": {
+        "name": "Däcktrycksvarning vänster bak (live)"
+      },
+      "vehicle_state_tpms_soft_warning_rr": {
+        "name": "Däcktrycksvarning höger bak (live)"
+      },
+      "vehicle_state_tpms_hard_warning_fl": {
+        "name": "Däcktrycksvarning hård vänster fram (live)"
+      },
+      "vehicle_state_tpms_hard_warning_fr": {
+        "name": "Däcktrycksvarning hård höger fram (live)"
+      },
+      "vehicle_state_tpms_hard_warning_rl": {
+        "name": "Däcktrycksvarning hård vänster bak (live)"
+      },
+      "vehicle_state_tpms_hard_warning_rr": {
+        "name": "Däcktrycksvarning hård höger bak (live)"
+      },
+      "vehicle_state_washer_fluid_low": {
+        "name": "Låg spolarvätska (live)"
       }
     },
     "device_tracker": {
@@ -118,6 +145,21 @@
           "n": "N",
           "d": "D"
         }
+      },
+      "vehicle_state_tpms_pressure_fl": {
+        "name": "Däcktryck vänster fram (live)"
+      },
+      "vehicle_state_tpms_pressure_fr": {
+        "name": "Däcktryck höger fram (live)"
+      },
+      "vehicle_state_tpms_pressure_rl": {
+        "name": "Däcktryck vänster bak (live)"
+      },
+      "vehicle_state_tpms_pressure_rr": {
+        "name": "Däcktryck höger bak (live)"
+      },
+      "active_alerts": {
+        "name": "Aktiva varningar (live)"
       }
     }
   }

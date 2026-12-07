@@ -62,7 +62,14 @@ DEFAULT_TELEMETRY_FIELDS = {
     "PackVoltage": {"interval_seconds": 10},
     "PackCurrent": {"interval_seconds": 10},
     "LifetimeEnergyUsed": {"interval_seconds": 10, "resend_interval_seconds": 300},
+    "TpmsPressureFl": {"interval_seconds": 60, "resend_interval_seconds": 300},
+    "TpmsPressureFr": {"interval_seconds": 60, "resend_interval_seconds": 300},
+    "TpmsPressureRl": {"interval_seconds": 60, "resend_interval_seconds": 300},
+    "TpmsPressureRr": {"interval_seconds": 60, "resend_interval_seconds": 300},
+    "TpmsSoftWarnings": {"interval_seconds": 10, "resend_interval_seconds": 300},
+    "TpmsHardWarnings": {"interval_seconds": 10, "resend_interval_seconds": 300},
 }
+DEFAULT_TELEMETRY_ALERT_TYPES = ["customer"]
 
 
 class OAuthError(RuntimeError):
@@ -152,11 +159,27 @@ SUPPORTED_TELEMETRY_FIELDS = frozenset(DEFAULT_TELEMETRY_FIELDS)
 DEFAULT_ADDON_OPTIONS_FILE = "/data/options.json"
 DEPRECATED_TELEMETRY_FIELD_RENAMES = {
     "EstBatteryRange": "RatedRange",
+    "TpmsSoftWarningFl": "TpmsSoftWarnings",
+    "TpmsSoftWarningFr": "TpmsSoftWarnings",
+    "TpmsSoftWarningRl": "TpmsSoftWarnings",
+    "TpmsSoftWarningRr": "TpmsSoftWarnings",
+    "TpmsHardWarningFl": "TpmsHardWarnings",
+    "TpmsHardWarningFr": "TpmsHardWarnings",
+    "TpmsHardWarningRl": "TpmsHardWarnings",
+    "TpmsHardWarningRr": "TpmsHardWarnings",
 }
+REMOVED_TELEMETRY_FIELDS = frozenset(
+    {
+        "TpmsRcpFrontValue",
+        "TpmsRcpRearValue",
+    }
+)
 
 
 def migrate_telemetry_fields(fields):
-    """Apply one-way field renames for deprecated Tesla telemetry keys."""
+    """Apply one-way field renames and drop removed Tesla telemetry keys."""
+    for removed_name in REMOVED_TELEMETRY_FIELDS:
+        fields.pop(removed_name, None)
     for old_name, new_name in DEPRECATED_TELEMETRY_FIELD_RENAMES.items():
         if old_name not in fields:
             continue
@@ -204,7 +227,11 @@ def load_configured_telemetry_fields(options_file=None):
             if cleaned_include:
                 entry["include_fields"] = cleaned_include
         fields[name] = entry
-        if name not in SUPPORTED_TELEMETRY_FIELDS:
+        if (
+            name not in SUPPORTED_TELEMETRY_FIELDS
+            and name not in DEPRECATED_TELEMETRY_FIELD_RENAMES
+            and name not in REMOVED_TELEMETRY_FIELDS
+        ):
             log(
                 "warning",
                 f"⚠️ Telemetry field {name} has no tesla_fleet_stream entity "
@@ -905,7 +932,12 @@ def prepare_telemetry_config(settings):
             existing_fields = config.get("fields")
             if not isinstance(existing_fields, dict):
                 existing_fields = {}
-            if existing_fields == desired_fields and existing.get("vins") == vins:
+            existing_alert_types = config.get("alert_types")
+            if (
+                existing_fields == desired_fields
+                and existing_alert_types == DEFAULT_TELEMETRY_ALERT_TYPES
+                and existing.get("vins") == vins
+            ):
                 log_success(
                     "Fleet Telemetry request file already matches add-on options",
                     f"Using {request_file} with {len(vins)} VIN(s) and "
@@ -913,9 +945,10 @@ def prepare_telemetry_config(settings):
                 )
                 return 0
 
-            # Any option change (intervals, resend, field set, or VIN allowlist)
-            # is written on startup.
+            # Any option change (intervals, resend, field set, alert_types, or
+            # VIN allowlist) is written on startup.
             config["fields"] = desired_fields
+            config["alert_types"] = list(DEFAULT_TELEMETRY_ALERT_TYPES)
             payload = {"vins": vins, "config": config}
             try:
                 write_json_file(request_file, payload)
@@ -946,6 +979,7 @@ def prepare_telemetry_config(settings):
                 "port": endpoint_port,
                 "ca": ca,
                 "fields": dict(desired_fields),
+                "alert_types": list(DEFAULT_TELEMETRY_ALERT_TYPES),
             },
         }
         write_json_file(request_file, payload)

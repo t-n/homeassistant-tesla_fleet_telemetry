@@ -31,6 +31,33 @@
       },
       "vehicle_state_rt": {
         "name": "Trunk (live)"
+      },
+      "vehicle_state_tpms_soft_warning_fl": {
+        "name": "Tire pressure warning front left (live)"
+      },
+      "vehicle_state_tpms_soft_warning_fr": {
+        "name": "Tire pressure warning front right (live)"
+      },
+      "vehicle_state_tpms_soft_warning_rl": {
+        "name": "Tire pressure warning rear left (live)"
+      },
+      "vehicle_state_tpms_soft_warning_rr": {
+        "name": "Tire pressure warning rear right (live)"
+      },
+      "vehicle_state_tpms_hard_warning_fl": {
+        "name": "Tire pressure hard warning front left (live)"
+      },
+      "vehicle_state_tpms_hard_warning_fr": {
+        "name": "Tire pressure hard warning front right (live)"
+      },
+      "vehicle_state_tpms_hard_warning_rl": {
+        "name": "Tire pressure hard warning rear left (live)"
+      },
+      "vehicle_state_tpms_hard_warning_rr": {
+        "name": "Tire pressure hard warning rear right (live)"
+      },
+      "vehicle_state_washer_fluid_low": {
+        "name": "Low washer fluid (live)"
       }
     },
     "device_tracker": {
@@ -118,6 +145,21 @@
           "n": "N",
           "d": "D"
         }
+      },
+      "vehicle_state_tpms_pressure_fl": {
+        "name": "Tire pressure front left (live)"
+      },
+      "vehicle_state_tpms_pressure_fr": {
+        "name": "Tire pressure front right (live)"
+      },
+      "vehicle_state_tpms_pressure_rl": {
+        "name": "Tire pressure rear left (live)"
+      },
+      "vehicle_state_tpms_pressure_rr": {
+        "name": "Tire pressure rear right (live)"
+      },
+      "active_alerts": {
+        "name": "Active alerts (live)"
       }
     }
   }

@@ -8,10 +8,22 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import new_entity_signal
+from .const import WASHER_FLUID_LOW_KEY, new_entity_signal
 from .coordinator import TeslaFleetStreamRuntime
-from .descriptions import BINARY_SENSOR_DESCRIPTIONS, DOOR_BINARY_SENSOR_DESCRIPTIONS
+from .descriptions import (
+    ALERT_BINARY_SENSOR_DESCRIPTIONS,
+    BINARY_SENSOR_DESCRIPTIONS,
+    DOOR_BINARY_SENSOR_DESCRIPTIONS,
+    TPMS_BINARY_SENSOR_DESCRIPTIONS,
+)
 from .entity import TeslaFleetStreamEntity
+
+_SKIP_RESTORE_KEYS = frozenset(
+    {
+        WASHER_FLUID_LOW_KEY,
+        *TPMS_BINARY_SENSOR_DESCRIPTIONS,
+    }
+)
 
 
 async def async_setup_entry(
@@ -30,6 +42,8 @@ async def async_setup_entry(
         for description in (
             *BINARY_SENSOR_DESCRIPTIONS.values(),
             *DOOR_BINARY_SENSOR_DESCRIPTIONS.values(),
+            *TPMS_BINARY_SENSOR_DESCRIPTIONS.values(),
+            *ALERT_BINARY_SENSOR_DESCRIPTIONS.values(),
         )
     }
 
@@ -66,6 +80,10 @@ class TeslaFleetStreamBinarySensor(TeslaFleetStreamEntity, BinarySensorEntity):
     @callback
     def _restore_from_last_state(self, state) -> None:
         """Restore a binary sensor value from Home Assistant state."""
+        # Washer / TPMS warnings need a live MQTT sample; HA history can be stale
+        # when MQTT retain is off.
+        if self._key in _SKIP_RESTORE_KEYS:
+            return
         if state.state == STATE_ON:
             value = True
         elif state.state == STATE_OFF:

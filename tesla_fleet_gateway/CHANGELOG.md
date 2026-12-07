@@ -5,6 +5,22 @@ All notable changes to the **Tesla Fleet Gateway** add-on are documented in this
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.11] - 2026-12-07
+
+### Added
+- Default TPMS pressure fields (`TpmsPressureFl/Fr/Rl/Rr`) and `TpmsSoftWarnings` / `TpmsHardWarnings` TireLocation composites
+- `alert_types: ["customer"]` in the Fleet Telemetry request so owner-facing cabin alerts (e.g. washer fluid) can stream
+
+### Fixed
+- Drop invalid legacy per-corner / RCP TPMS field names; migrate them to the proto composites on apply
+
+### Changed
+- Reconcile `alert_types` on add-on start; customer audience only by default (`service` / `service-fix` are Service Mode diagnostics, not owner UI)
+
+### Notes
+- Companion **`tesla_fleet_stream` 0.6.11**: live TPMS pressure + soft/hard warning binaries, washer-fluid binary (curated trailing `_` token allowlist), active-alerts sensor; TireLocation `<invalid>` defaults to OK; live alert/TPMS state is not restored from HA history
+- Entity keys/names match official `tesla_fleet` (`vehicle_state_tpms_*`) with ` (live)` — upgrading from an earlier PR tip that used short `tpms_*` unique IDs creates new entities (remove orphans in the entity registry if needed)
+
 ## [0.6.8] - 2026-11-18
 
 ### Added
